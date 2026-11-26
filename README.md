@@ -1,0 +1,30 @@
+# VN Player
+
+Android app that runs visual novels from three engines in one app:
+
+| Engine    | Backend                        | Status        |
+|-----------|--------------------------------|---------------|
+| NScripter | ONScripter-Jh (C++/SDL2)       | Phase 2: built |
+| Ren'Py    | CPython + Ren'Py 7/8 runtimes  | Phase 3: todo |
+| KiriKiri  | krkrz / Kirikiroid2 core       | Phase 4: todo |
+
+Each engine runs in its own Android process (`:ons`, `:renpy`, `:krkr`), so a crashing game never takes down the launcher.
+
+## Build (macOS)
+    scripts/fetch-deps.sh
+    ./gradlew assembleDebug
+APK: `app/build/outputs/apk/debug/app-debug.apk` (arm64 phones).
+
+Needs JDK 21 (path set in `gradle.properties`), Android SDK with compile SDK 37.2, NDK 28.2.13676358 and CMake 3.31.6.
+
+## Using it on the phone
+1. Install the APK and open **VN Player**, then grant **All files access**.
+2. Copy a game folder to the phone (e.g. `Internal storage/VN/MyGame`).
+3. Tap **Add game** and select that folder. The engine is detected automatically.
+4. Tap a game to play it. Long-press a game for options (text encoding, remove).
+
+In game (NScripter): tap = click / advance, two-finger tap = menu (right-click), swipe up = text history,
+hold three fingers = skip, Back = menu, Back twice quickly = quit.
+
+## License
+ONScripter-Jh is GPL-2.0, so this app as a whole is distributed under the GPL.
