@@ -4,7 +4,7 @@ import java.io.File
 
 /**
  * Works out which engine a game folder needs, from the files it contains.
- * Checked in order Ren'Py -> KiriKiri -> NScripter, because Ren'Py / KiriKiri folders
+ * Checked in order Ren'Py -> KiriKiri -> HUNEX -> NScripter, because Ren'Py / KiriKiri folders
  * can contain stray .txt files that would otherwise look like NScripter scripts.
  */
 object EngineDetector {
@@ -22,9 +22,9 @@ object EngineDetector {
             detectIn(sub)?.let { return Result.Found(it, sub) }
         }
         return Result.NotFound(
-            "No Ren'Py, KiriKiri or NScripter game files found in ${folder.name}.\n" +
+            "No Ren'Py, KiriKiri, HUNEX or NScripter game files found in ${folder.name}.\n" +
                 "Pick the folder that contains the game's files (for example the one with " +
-                "the 'game' folder, the .xp3 files, or 0.txt / nscript.dat / arc.nsa)."
+                "the 'game' folder, the .xp3 or .hfa files, or 0.txt / nscript.dat / arc.nsa)."
         )
     }
 
@@ -39,6 +39,9 @@ object EngineDetector {
 
         // KiriKiri: data.xp3 or any .xp3 archive, or loose startup.tjs.
         if (names.any { it.endsWith(".xp3") } || "startup.tjs" in names) return Engine.KIRIKIRI
+
+        // HUNEX (e.g. Witch on the Holy Night, Steam): .hfa archives.
+        if (names.any { it.endsWith(".hfa") }) return Engine.HUNEX
 
         // NScripter: plain/encrypted script or NSA/SAR archives.
         if (names.any { it in NSCRIPTER_SCRIPTS || NUMBERED_TXT.matches(it) } ||
