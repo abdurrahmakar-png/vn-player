@@ -44,3 +44,4 @@ add_subdirectory(${TP}/SDL2_ttf SDL2_ttf)
 # ---------------------------------------------------------------- engines
 add_subdirectory(bzip2)
 add_subdirectory(onscripter)
+add_subdirectory(mg)

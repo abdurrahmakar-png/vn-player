@@ -36,6 +36,7 @@ void finish(Game& g, bool wait) {
 
 void outputLine(Game& g, const std::string& nameJp, const std::string& jp, const std::string& nameEn,
                 const std::string& en, int mode) {
+    if (g.text.jp.empty() && g.text.en.empty()) g.takeSnapshot();
     g.text.nameFormat = g.windowLayout().nameFormat;
     if (g.scene.windowAlpha.to < 1) g.scene.windowAlpha.animate(1, g.now(), g.dur(200));
     g.text.add(nameJp, jp, nameEn, en, mode, g.english(), g.messageSpeed(), g.now());

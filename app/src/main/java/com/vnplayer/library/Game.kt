@@ -7,6 +7,7 @@ enum class Engine(val label: String) {
     KIRIKIRI("KiriKiri"),
     NSCRIPTER("NScripter"),
     HUNEX("HUNEX"),
+    MANGAGAMER("Higurashi (MangaGamer)"),
 }
 
 /** Text encoding of NScripter scripts. AUTO is resolved by [EngineDetector.detectNscripterEncoding]. */

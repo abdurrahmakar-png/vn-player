@@ -114,7 +114,7 @@ fun LibraryScreen(
                     button = "Grant access", onClick = requestStorageAccess,
                 )
                 games.isEmpty() -> CenterMessage(
-                    "No games yet.\n\nCopy a Ren'Py, KiriKiri, HUNEX or NScripter game folder to your phone, " +
+                    "No games yet.\n\nCopy a Higurashi (Steam), Ren'Py, KiriKiri, HUNEX or NScripter game folder to your phone, " +
                         "then tap \"Add game\" and select that folder.",
                 )
                 else -> LazyColumn(

@@ -1,6 +1,6 @@
 # VN Player
 
-Android app that runs visual novels from four engines in one app:
+Android app that runs visual novels from several engines in one app:
 
 | Engine    | Backend                        | Status        |
 |-----------|--------------------------------|---------------|
@@ -8,8 +8,9 @@ Android app that runs visual novels from four engines in one app:
 | Ren'Py    | CPython + Ren'Py 7/8 runtimes  | Phase 3: todo |
 | KiriKiri  | krkrz / Kirikiroid2 core       | Phase 4: todo |
 | HUNEX     | Custom C++/SDL2 (reverse engineered) | Detection done, engine todo |
+| Higurashi (MangaGamer, Steam) | Own C++/SDL2/GLES2 reimplementation (`engines/mg`) | Chapter 1: in progress |
 
-Each engine runs in its own Android process (`:ons`, `:renpy`, `:krkr`, `:hunex`), so a crashing game never takes down the launcher.
+Each engine runs in its own Android process (`:ons`, `:renpy`, `:krkr`, `:hunex`, `:mg`), so a crashing game never takes down the launcher.
 
 ## Build (macOS)
     scripts/fetch-deps.sh
@@ -27,6 +28,11 @@ Needs JDK 21 (path set in `gradle.properties`), Android SDK with compile SDK 37.
 In game: tap = click / advance, the ☰ button (top-right) or Back = the game's menu (Save / Load),
 Back again within 2.5 s = quit to the library. NScripter also: two-finger tap = menu, swipe up = text
 history, hold three fingers = skip.
+
+Higurashi (Steam/MangaGamer release): copy the game's `HigurashiEp01_Data` folder (at least its
+`StreamingAssets` folder and `tips.json`) to the phone and add that folder. Works with and without
+the 07th-Mod patch. In game: tap = next line, hold = skip, Back or ☰ = menu (history, auto, skip,
+ADV/NVL text, language). See `docs/higurashi-engine.md`.
 
 Saves are stored in `Android/data/com.vnplayer/files/saves/<game>/` (deleted if the app is uninstalled).
 

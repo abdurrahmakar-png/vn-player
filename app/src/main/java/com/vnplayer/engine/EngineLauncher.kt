@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import com.vnplayer.engine.hunex.HunexActivity
 import com.vnplayer.engine.krkr.KrkrActivity
+import com.vnplayer.engine.mg.MgActivity
 import com.vnplayer.engine.ons.ONScripter
 import com.vnplayer.engine.renpy.RenpyActivity
 import com.vnplayer.library.Engine
@@ -24,6 +25,7 @@ object EngineLauncher {
             Engine.RENPY -> RenpyActivity::class.java
             Engine.KIRIKIRI -> KrkrActivity::class.java
             Engine.HUNEX -> HunexActivity::class.java
+            Engine.MANGAGAMER -> MgActivity::class.java
         }
         EngineLog.markLaunch(context, game)
         context.startActivity(

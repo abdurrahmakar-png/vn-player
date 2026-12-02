@@ -30,6 +30,25 @@ class EngineDetectorTest {
     @Test fun nscripterTxt() = assertEquals(Engine.NSCRIPTER, engineOf(game("00.txt", "default.ttf")))
     @Test fun nscripterOnlyArchive() = assertEquals(Engine.NSCRIPTER, engineOf(game("arc1.nsa")))
 
+    @Test fun higurashiGameFolder() {
+        val dir = game("HigurashiEp01.exe", "HigurashiEp01_Data/StreamingAssets/Update/flow.txt",
+            "HigurashiEp01_Data/StreamingAssets/CG/black.png", "HigurashiEp01_Data/tips.json")
+        val r = EngineDetector.detect(dir) as EngineDetector.Result.Found
+        assertEquals(Engine.MANGAGAMER, r.engine)
+        assertEquals("StreamingAssets", r.gameDir.name)
+        assertEquals("Higurashi Ch.1 Onikakushi", GameTitle.fromFolder(r.gameDir))
+    }
+
+    @Test fun higurashiStreamingAssetsOnly() {
+        val dir = game("Update/init.txt", "Update/onik_000.txt", "CG/black.png")
+        val r = EngineDetector.detect(dir) as EngineDetector.Result.Found
+        assertEquals(Engine.MANGAGAMER, r.engine)
+        assertEquals(dir, r.gameDir)
+    }
+
+    @Test fun updateFolderWithoutFlowIsNotHigurashi() =
+        assertTrue(EngineDetector.detect(game("Update/readme.txt")) is EngineDetector.Result.NotFound)
+
     @Test fun gameOneLevelDown() {
         val parent = tmp.newFolder()
         File(parent, "Inner/data.xp3").apply { parentFile.mkdirs(); writeText("x") }

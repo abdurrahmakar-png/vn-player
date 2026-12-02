@@ -12,7 +12,7 @@ endif()
 set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 add_library(mgcore STATIC
   ${SRC}/script.cpp ${SRC}/memory.cpp ${SRC}/util.cpp ${SRC}/scene.cpp ${SRC}/text.cpp
-  ${SRC}/assets.cpp ${SRC}/json.cpp ${SRC}/game.cpp ${SRC}/commands.cpp ${SRC}/log_stderr.cpp)
+  ${SRC}/assets.cpp ${SRC}/json.cpp ${SRC}/game.cpp ${SRC}/commands.cpp ${SRC}/save.cpp ${SRC}/log_stderr.cpp)
 target_include_directories(mgcore PUBLIC ${SRC})
 target_compile_options(mgcore PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
 

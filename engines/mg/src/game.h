@@ -46,7 +46,7 @@ struct Tip {
 // Message window geometry from ModADV/NVLModeSettingLoad (07th-Mod), in UI units.
 struct WindowLayout {
     std::string nameFormat = "{0}";
-    int x = -170, y = -10, w = 1240, h = 720;
+    int x = 0, y = -10, w = 1240, h = 720; // vanilla defaults; 07th-Mod sets its own
     int marginL = 60, marginT = 30, marginR = 50, marginB = 30;
     int fontId = 0, charSpacing = 0, lineSpacing = 8, fontSize = 34;
 };
@@ -54,6 +54,13 @@ struct WindowLayout {
 struct Frame {
     std::string file;
     int pc = 0;
+};
+
+struct SaveInfo {
+    std::string slot;        // "01".."30", "quick"
+    std::string description; // chapter / first words of the page
+    long long time = 0;      // unix seconds
+    bool exists = false;
 };
 
 enum class Wait { None, Time, Click, Typing, Actions, Ui, Slot, Ended };
@@ -106,10 +113,19 @@ public:
     std::set<std::string> unknownCommands;
     std::vector<std::string> errors;
     long long instructionsRun = 0;
+    int snapshotsTaken = 0;
     std::function<void(const std::string& line)> onTextLine; // tests: every OutputLine (current language)
 
     AudioBackend& audioBackend() { return *audio_; }
     void saveGlobals();
+
+    // Saves (save.cpp). A snapshot is taken whenever a new page of text starts; saving writes
+    // the latest snapshot, loading resumes at that page.
+    bool canSave() const { return savingEnabled && !snapshot_.isNull(); }
+    bool save(const std::string& slot);
+    bool load(const std::string& slot);
+    SaveInfo saveInfo(const std::string& slot);
+    void takeSnapshot();
 
     // --- used by the command handlers (commands.cpp) ---
     Value eval(const Expr& e);
@@ -161,6 +177,7 @@ private:
     bool auto_ = false;
     double autoAt_ = -1;
     std::set<std::string> warnedUnknown_;
+    Json snapshot_;
 };
 
 // Command table (commands.cpp).

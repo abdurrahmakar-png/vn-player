@@ -4,7 +4,7 @@ import java.io.File
 
 /**
  * Works out which engine a game folder needs, from the files it contains.
- * Checked in order Ren'Py -> KiriKiri -> HUNEX -> NScripter, because Ren'Py / KiriKiri folders
+ * Checked in order MangaGamer -> Ren'Py -> KiriKiri -> HUNEX -> NScripter, because Ren'Py / KiriKiri folders
  * can contain stray .txt files that would otherwise look like NScripter scripts.
  */
 object EngineDetector {
@@ -16,13 +16,16 @@ object EngineDetector {
 
     fun detect(folder: File): Result {
         if (!folder.isDirectory) return Result.NotFound("Folder not found or not readable: ${folder.path}")
+        // MangaGamer's Unity releases (Higurashi): the engine runs from StreamingAssets.
+        mangaGamerRoot(folder)?.let { return Result.Found(Engine.MANGAGAMER, it) }
         // Users often pick the folder that *contains* the game; look one level down too.
         detectIn(folder)?.let { return Result.Found(it, folder) }
         folder.listFiles()?.filter { it.isDirectory }?.forEach { sub ->
+            mangaGamerRoot(sub)?.let { return Result.Found(Engine.MANGAGAMER, it) }
             detectIn(sub)?.let { return Result.Found(it, sub) }
         }
         return Result.NotFound(
-            "No Ren'Py, KiriKiri, HUNEX or NScripter game files found in ${folder.name}.\n" +
+            "No Higurashi (MangaGamer), Ren'Py, KiriKiri, HUNEX or NScripter game files found in ${folder.name}.\n" +
                 "Pick the folder that contains the game's files (for example the one with " +
                 "the 'game' folder, the .xp3 or .hfa files, or 0.txt / nscript.dat / arc.nsa)."
         )
@@ -48,6 +51,27 @@ object EngineDetector {
             names.any { it.endsWith(".nsa") || it.endsWith(".sar") || it.startsWith("onscript.nt") }
         ) return Engine.NSCRIPTER
 
+        return null
+    }
+
+    /**
+     * The StreamingAssets folder of a MangaGamer Unity release, if [dir] is it, contains it, or is
+     * the game folder holding `<Name>_Data/StreamingAssets`. Recognised by its Update/ folder of
+     * .txt scripts (with init.txt or flow.txt).
+     */
+    fun mangaGamerRoot(dir: File): File? {
+        fun isStreamingAssets(d: File): Boolean {
+            val update = d.listFiles()?.firstOrNull { it.isDirectory && it.name.equals("Update", true) } ?: return false
+            val scripts = update.list()?.map { it.lowercase() } ?: return false
+            return "flow.txt" in scripts || "init.txt" in scripts
+        }
+        if (isStreamingAssets(dir)) return dir
+        val children = dir.listFiles()?.filter { it.isDirectory } ?: return null
+        children.firstOrNull { it.name.equals("StreamingAssets", true) && isStreamingAssets(it) }?.let { return it }
+        for (data in children.filter { it.name.endsWith("_Data", true) }) {
+            data.listFiles()?.firstOrNull { it.isDirectory && it.name.equals("StreamingAssets", true) }
+                ?.takeIf { isStreamingAssets(it) }?.let { return it }
+        }
         return null
     }
 

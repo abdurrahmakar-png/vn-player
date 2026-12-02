@@ -25,7 +25,28 @@ int main(int argc, char** argv) {
     mg::Game g(argv[1], saveDir, nullptr);
     g.trackAssets = true;
     long lines = 0;
-    g.onTextLine = [&](const std::string& l) { lines++; if (printLines) std::printf("%s\n", l.c_str()); };
+    // Save round-trip: at the first new page after line 3000, save; record the next lines;
+    // then load and check the same page and lines play again.
+    enum { Before, Recording, Replaying, Done } saveTest = Before;
+    int lastSnapshots = 0;
+    std::vector<std::string> afterSave, afterLoad;
+    std::string savedLine;
+    bool saveOk = false;
+    g.onTextLine = [&](const std::string& l) {
+        lines++;
+        if (printLines) std::printf("%s\n", l.c_str());
+        bool newPage = g.snapshotsTaken != lastSnapshots;
+        lastSnapshots = g.snapshotsTaken;
+        if (saveTest == Before && lines >= 3000 && newPage && g.canSave()) {
+            saveOk = g.save("01");
+            savedLine = l;
+            saveTest = Recording;
+        } else if (saveTest == Recording && afterSave.size() < 40) {
+            afterSave.push_back(l);
+        } else if (saveTest == Replaying && afterLoad.size() < 41) {
+            afterLoad.push_back(l);
+        }
+    };
     std::string err;
     if (!g.start(err)) { std::fprintf(stderr, "start failed: %s\n", err.c_str()); return 1; }
 
@@ -37,6 +58,11 @@ int main(int argc, char** argv) {
     long iterations = 0;
     while (!g.ended() && g.now() < maxGameMinutes * 60000) {
         iterations++;
+        if (saveTest == Recording && afterSave.size() >= 40) {
+            if (!g.load("01")) { std::printf("load failed\n"); return 1; }
+            saveTest = Replaying;
+        }
+        if (saveTest == Replaying && afterLoad.size() >= 41) saveTest = Done;
         g.update(50);
         if (g.waitingForClick()) g.click();
         if (g.waitState() != mg::Wait::Ui) continue;
@@ -85,7 +111,13 @@ int main(int argc, char** argv) {
     size_t img = 0, aud = 0;
     for (auto& m : g.assets.missing) (m.rfind("image:", 0) == 0 ? img : aud)++;
     std::printf("missing assets (expected without the game files): %zu images, %zu audio\n", img, aud);
-    bool ok = cleared && finished && g.errors.empty() && g.unknownCommands.empty();
+    std::vector<std::string> expect{savedLine};
+    expect.insert(expect.end(), afterSave.begin(), afterSave.end());
+    bool saveRoundTrip = saveOk && saveTest == Done && afterLoad == expect;
+    std::printf("save/load round trip: %s\n", saveRoundTrip ? "ok" : "FAILED");
+    if (!saveRoundTrip && !afterLoad.empty())
+        std::printf("  expected: %s\n  got:      %s\n", expect[0].c_str(), afterLoad[0].c_str());
+    bool ok = cleared && finished && g.errors.empty() && g.unknownCommands.empty() && saveRoundTrip;
     std::printf("RESULT: %s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
