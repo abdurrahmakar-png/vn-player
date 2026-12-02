@@ -7,6 +7,7 @@ import androidx.annotation.Keep
 import com.vnplayer.engine.EngineActivity
 import com.vnplayer.engine.EngineLauncher
 import com.vnplayer.library.EngineDetector
+import com.vnplayer.library.FontPicker
 import com.vnplayer.library.TextEncoding
 import java.io.File
 
@@ -80,19 +81,20 @@ class ONScripter : EngineActivity() {
         // ONScripter-Jh defaults to GBK; Japanese (and English) games need Shift-JIS.
         if (encoding == TextEncoding.SJIS) args += "--enc:sjis"
 
-        // Games normally ship default.ttf; if missing, use the phone's built-in CJK font.
-        if (dir.listFiles()?.none { it.name.equals("default.ttf", true) } != false) {
-            systemFont()?.let { args += listOf("--font", it) }
-        }
+        // Always pass an absolute font path: ONScripter-Jh otherwise opens the relative name
+        // "default.ttf", which SDL on Android looks up inside the APK, not in the game folder.
+        FontPicker.pick(dir, SYSTEM_FONTS)?.let { args += listOf("--font", it) }
         Log.i("VNPlayer", "ONScripter args: $args")
         return args.toTypedArray()
     }
 
-    private fun systemFont(): String? = listOf(
-        "/system/fonts/NotoSansCJK-Regular.ttc",
-        "/system/fonts/NotoSansCJKjp-Regular.otf",
-        "/system/fonts/DroidSansFallback.ttf",
-        "/system/fonts/DroidSansFallbackFull.ttf",
-        "/system/fonts/Roboto-Regular.ttf",
-    ).firstOrNull { File(it).canRead() }
+    private companion object {
+        val SYSTEM_FONTS = listOf(
+            "/system/fonts/NotoSansCJK-Regular.ttc",
+            "/system/fonts/NotoSansCJKjp-Regular.otf",
+            "/system/fonts/DroidSansFallback.ttf",
+            "/system/fonts/DroidSansFallbackFull.ttf",
+            "/system/fonts/Roboto-Regular.ttf",
+        ).map(::File)
+    }
 }

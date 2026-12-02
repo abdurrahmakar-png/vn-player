@@ -27,4 +27,13 @@ class EngineLogTest {
 
     @Test fun missingFolder() =
         assertTrue(EngineLog.folderListing(File(tmp.root, "nope")).startsWith("(cannot read"))
+
+    @Test fun showsSmallConfigContents() {
+        val dir = tmp.newFolder()
+        File(dir, "ons.cfg").writeText("ver=1\nenglish\n")
+        File(dir, "big.cfg").writeText("x".repeat(2000))
+        val out = EngineLog.folderListing(dir)
+        assertTrue(out.contains("  ons.cfg  (14 bytes)\n      | ver=1\n      | english\n"))
+        assertTrue(!out.contains("| xxx"))
+    }
 }

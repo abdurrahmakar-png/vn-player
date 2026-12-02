@@ -41,6 +41,8 @@ object EngineLog {
         val launch = p.getLong("time", 0L)
         val title = p.getString("title", "") ?: ""
         val path = p.getString("path", "") ?: ""
+        val engine = p.getString("engine", "")
+        val encoding = p.getString("encoding", "")
         p.edit().clear().apply()
 
         val elapsed = System.currentTimeMillis() - launch
@@ -48,7 +50,7 @@ object EngineLog {
         val abnormal = (exit?.abnormal ?: false) || elapsed < SHORT_RUN_MS
 
         val text = buildString {
-            append(header(context, title, path, p.getString("engine", ""), p.getString("encoding", ""), launch, elapsed))
+            append(header(context, title, path, engine, encoding, launch, elapsed))
             append("\n== How the engine process ended ==\n")
             append(exit?.text ?: "(not available on this Android version, or not recorded yet)\n")
             append("\n== Game folder ==\n")
@@ -87,11 +89,17 @@ object EngineLog {
         return buildString {
             sorted.take(limit).forEach {
                 append(if (it.isDirectory) "  [dir] ${it.name}/\n" else "  ${it.name}  (${it.length()} bytes)\n")
+                if (isSmallConfig(it)) runCatching {
+                    it.readText(Charsets.ISO_8859_1).trimEnd().lines().forEach { l -> append("      | $l\n") }
+                }
             }
             if (sorted.size > limit) append("  ... and ${sorted.size - limit} more\n")
             if (sorted.isEmpty()) append("  (empty)\n")
         }
     }
+
+    private fun isSmallConfig(f: File) =
+        f.isFile && f.length() <= 1024 && f.extension.lowercase() in setOf("cfg", "id", "ini")
 
     private class Exit(val text: String, val abnormal: Boolean)
 
