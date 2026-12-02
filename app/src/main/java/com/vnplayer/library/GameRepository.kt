@@ -12,10 +12,18 @@ class GameRepository(context: Context) {
     @Synchronized
     fun all(): List<Game> {
         if (!file.exists()) return emptyList()
-        return runCatching {
+        val loaded = runCatching {
             val arr = JSONArray(file.readText())
             (0 until arr.length()).map { Game.fromJson(arr.getJSONObject(it)) }
         }.getOrDefault(emptyList())
+        // Games added before titles were guessed are named after a generic folder like "Game".
+        val fixed = loaded.map {
+            if (GameTitle.isGeneric(it.title) && it.title == File(it.path).name) {
+                it.copy(title = GameTitle.fromFolder(File(it.path)))
+            } else it
+        }
+        if (fixed != loaded) save(fixed)
+        return fixed
             .sortedWith(compareByDescending<Game> { it.lastPlayed }.thenBy { it.title.lowercase() })
     }
 
@@ -32,7 +40,7 @@ class GameRepository(context: Context) {
     fun add(dir: File, engine: Engine): Game {
         val games = all()
         games.firstOrNull { it.path == dir.absolutePath }?.let { return it }
-        val game = Game(UUID.randomUUID().toString(), dir.name, dir.absolutePath, engine)
+        val game = Game(UUID.randomUUID().toString(), GameTitle.fromFolder(dir), dir.absolutePath, engine)
         save(games + game)
         return game
     }

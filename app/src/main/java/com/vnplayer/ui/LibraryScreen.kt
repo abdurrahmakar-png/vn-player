@@ -35,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -221,11 +222,17 @@ private fun GameOptionsDialog(
     game: Game, onDismiss: () -> Unit, onChange: (Game) -> Unit, onRemove: () -> Unit, onShowLog: () -> Unit,
 ) {
     var encoding by remember { mutableStateOf(game.encoding) }
+    var title by remember { mutableStateOf(game.title) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(game.title) },
         text = {
             Column {
+                OutlinedTextField(
+                    value = title, onValueChange = { title = it },
+                    label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
                 Text("Engine: ${game.engine.label}")
                 TextButton(onShowLog) { Text("Show last log") }
                 if (game.engine == Engine.NSCRIPTER) {
@@ -245,7 +252,7 @@ private fun GameOptionsDialog(
                 }
             }
         },
-        confirmButton = { TextButton({ onChange(game.copy(encoding = encoding)) }) { Text("Save") } },
+        confirmButton = { TextButton({ onChange(game.copy(encoding = encoding, title = title.trim().ifEmpty { game.title })) }) { Text("Save") } },
         dismissButton = { TextButton(onRemove) { Text("Remove from library") } },
     )
 }

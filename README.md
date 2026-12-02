@@ -24,8 +24,11 @@ Needs JDK 21 (path set in `gradle.properties`), Android SDK with compile SDK 37.
 3. Tap **Add game** and select that folder. The engine is detected automatically.
 4. Tap a game to play it. Long-press a game for options (text encoding, remove).
 
-In game (NScripter): tap = click / advance, two-finger tap = menu (right-click), swipe up = text history,
-hold three fingers = skip, Back = menu, Back twice quickly = quit.
+In game: tap = click / advance, the ☰ button (top-right) or Back = the game's menu (Save / Load),
+Back again within 2.5 s = quit to the library. NScripter also: two-finger tap = menu, swipe up = text
+history, hold three fingers = skip.
+
+Saves are stored in `Android/data/com.vnplayer/files/saves/<game>/` (deleted if the app is uninstalled).
 
 ## License
 ONScripter-Jh is GPL-2.0, so this app as a whole is distributed under the GPL.
