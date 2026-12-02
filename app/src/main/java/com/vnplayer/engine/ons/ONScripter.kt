@@ -28,6 +28,7 @@ class ONScripter : EngineActivity() {
         super.onCreate(savedInstanceState) // loads the native libraries
         // SDL's main thread starts later (once the surface exists), so this runs before the first fopen.
         runCatching { nativeInitJavaCallbacks() }
+            .onSuccess { Log.i("VNPlayer", "Native callbacks registered") }
             .onFailure { Log.e("VNPlayer", "nativeInitJavaCallbacks failed", it) }
     }
 
@@ -47,6 +48,7 @@ class ONScripter : EngineActivity() {
         }
         pfd.detachFd()
     } catch (e: Exception) {
+        Log.w("VNPlayer", "getFD: cannot open ${String(path)} (mode $mode): ${e.message}")
         -1 // file missing / not accessible: native side treats NULL FILE* as "not found"
     }
 
