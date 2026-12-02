@@ -1,6 +1,9 @@
 package com.vnplayer.engine.ons
 
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.annotation.Keep
 import com.vnplayer.engine.EngineActivity
 import com.vnplayer.engine.EngineLauncher
 import com.vnplayer.library.EngineDetector
@@ -13,6 +16,49 @@ import java.io.File
  * native library exports JNI functions for Java_com_vnplayer_engine_ons_ONScripter_*.
  */
 class ONScripter : EngineActivity() {
+
+    /**
+     * Registers this Activity with the native side. On Android, ONScripter-Jh routes every failed
+     * fopen()/mkdir() to the Java callbacks below (getFD / mkdir / playVideo). Without this call
+     * the native side calls them on a null object and the engine process aborts on startup.
+     */
+    private external fun nativeInitJavaCallbacks(): Int
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState) // loads the native libraries
+        // SDL's main thread starts later (once the surface exists), so this runs before the first fopen.
+        runCatching { nativeInitJavaCallbacks() }
+            .onFailure { Log.e("VNPlayer", "nativeInitJavaCallbacks failed", it) }
+    }
+
+    /** Native callback, signature ([CI)I. mode 0 = read, 1 = write. Returns a detached fd, or -1. */
+    @Keep
+    fun getFD(path: CharArray, mode: Int): Int = try {
+        val file = File(String(path))
+        val pfd = if (mode == 1) {
+            file.parentFile?.mkdirs()
+            ParcelFileDescriptor.open(
+                file,
+                ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or
+                    ParcelFileDescriptor.MODE_TRUNCATE,
+            )
+        } else {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        pfd.detachFd()
+    } catch (e: Exception) {
+        -1 // file missing / not accessible: native side treats NULL FILE* as "not found"
+    }
+
+    /** Native callback, signature ([C)I. Returns 0 if the directory exists afterwards. */
+    @Keep
+    fun mkdir(path: CharArray): Int = File(String(path)).let { if (it.isDirectory || it.mkdirs()) 0 else -1 }
+
+    /** Native callback, signature ([C)V. Video playback isn't supported yet; the game just continues. */
+    @Keep
+    fun playVideo(path: CharArray) {
+        Log.w("VNPlayer", "Video not supported, skipping: ${String(path)}")
+    }
 
     override fun getLibraries() = arrayOf("SDL2", "SDL2_image", "SDL2_mixer", "SDL2_ttf", "onscripter")
 
