@@ -2,6 +2,7 @@ package com.vnplayer.engine
 
 import android.content.Context
 import android.content.Intent
+import com.vnplayer.engine.hunex.HunexActivity
 import com.vnplayer.engine.krkr.KrkrActivity
 import com.vnplayer.engine.ons.ONScripter
 import com.vnplayer.engine.renpy.RenpyActivity
@@ -21,6 +22,7 @@ object EngineLauncher {
             Engine.NSCRIPTER -> ONScripter::class.java
             Engine.RENPY -> RenpyActivity::class.java
             Engine.KIRIKIRI -> KrkrActivity::class.java
+            Engine.HUNEX -> HunexActivity::class.java
         }
         context.startActivity(
             Intent(context, cls)

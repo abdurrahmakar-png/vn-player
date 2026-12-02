@@ -1,14 +1,15 @@
 # VN Player
 
-Android app that runs visual novels from three engines in one app:
+Android app that runs visual novels from four engines in one app:
 
 | Engine    | Backend                        | Status        |
 |-----------|--------------------------------|---------------|
 | NScripter | ONScripter-Jh (C++/SDL2)       | Phase 2: built |
 | Ren'Py    | CPython + Ren'Py 7/8 runtimes  | Phase 3: todo |
 | KiriKiri  | krkrz / Kirikiroid2 core       | Phase 4: todo |
+| HUNEX     | Custom C++/SDL2 (reverse engineered) | Detection done, engine todo |
 
-Each engine runs in its own Android process (`:ons`, `:renpy`, `:krkr`), so a crashing game never takes down the launcher.
+Each engine runs in its own Android process (`:ons`, `:renpy`, `:krkr`, `:hunex`), so a crashing game never takes down the launcher.
 
 ## Build (macOS)
     scripts/fetch-deps.sh

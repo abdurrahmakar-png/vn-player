@@ -23,6 +23,9 @@ class EngineDetectorTest {
     @Test fun renpyWithTxtFilesIsStillRenpy() =
         assertEquals(Engine.RENPY, engineOf(game("game/script.rpyc", "README.txt", "0.txt")))
     @Test fun kirikiriXp3() = assertEquals(Engine.KIRIKIRI, engineOf(game("data.xp3", "patch.xp3", "game.exe")))
+    @Test fun hunexHfa() = assertEquals(Engine.HUNEX, engineOf(game("data00000.hfa", "mahoyo.exe")))
+    @Test fun hunexWithTxtIsStillHunex() =
+        assertEquals(Engine.HUNEX, engineOf(game("data00100.hfa", "0.txt")))
     @Test fun nscripterDat() = assertEquals(Engine.NSCRIPTER, engineOf(game("nscript.dat", "arc.nsa")))
     @Test fun nscripterTxt() = assertEquals(Engine.NSCRIPTER, engineOf(game("00.txt", "default.ttf")))
     @Test fun nscripterOnlyArchive() = assertEquals(Engine.NSCRIPTER, engineOf(game("arc1.nsa")))
