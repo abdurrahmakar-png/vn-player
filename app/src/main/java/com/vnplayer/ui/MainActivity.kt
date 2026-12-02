@@ -14,10 +14,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vnplayer.library.EngineLog
 import com.vnplayer.library.GameRepository
 
 class MainActivity : ComponentActivity() {
     private var hasStorageAccess by mutableStateOf(false)
+    private var report by mutableStateOf<EngineLog.Report?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,6 +31,8 @@ class MainActivity : ComponentActivity() {
                     repo = repo,
                     hasStorageAccess = hasStorageAccess,
                     requestStorageAccess = ::requestStorageAccess,
+                    report = report,
+                    onReportShown = { report = null },
                 )
             }
         }
@@ -37,6 +41,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         hasStorageAccess = checkStorageAccess()
+        // Back from a game: collect its log. Wait a moment so the engine process has fully ended
+        // and Android has recorded how it exited.
+        if (EngineLog.hasPending(this)) {
+            Thread {
+                Thread.sleep(1500)
+                val r = EngineLog.collect(applicationContext)
+                if (r != null && r.abnormal) runOnUiThread { report = r }
+            }.start()
+        }
     }
 
     private fun checkStorageAccess(): Boolean =

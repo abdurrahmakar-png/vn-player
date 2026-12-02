@@ -7,6 +7,7 @@ import com.vnplayer.engine.krkr.KrkrActivity
 import com.vnplayer.engine.ons.ONScripter
 import com.vnplayer.engine.renpy.RenpyActivity
 import com.vnplayer.library.Engine
+import com.vnplayer.library.EngineLog
 import com.vnplayer.library.Game
 import com.vnplayer.library.StoragePaths
 
@@ -24,6 +25,7 @@ object EngineLauncher {
             Engine.KIRIKIRI -> KrkrActivity::class.java
             Engine.HUNEX -> HunexActivity::class.java
         }
+        EngineLog.markLaunch(context, game)
         context.startActivity(
             Intent(context, cls)
                 .putExtra(EXTRA_GAME_DIR, game.path)
