@@ -10,19 +10,49 @@
 #include <string>
 
 #include "game.h"
+#include "mgwrite.h"
+
+#include <dirent.h>
+#include <fstream>
+#include <sstream>
 
 int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: %s <StreamingAssets> [--print-lines]\n", argv[0]); return 2; }
-    bool printLines = false;
+    bool printLines = false, compiled = false;
     double maxGameMinutes = 24 * 60;
     for (int i = 2; i < argc; i++) {
         if (!std::strcmp(argv[i], "--print-lines")) printLines = true;
+        if (!std::strcmp(argv[i], "--compiled")) compiled = true;
         if (!std::strcmp(argv[i], "--max-minutes") && i + 1 < argc) maxGameMinutes = std::atof(argv[++i]);
     }
     std::string saveDir = "/tmp/mg_headless_save";
     (void)!std::system(("rm -rf " + saveDir).c_str());
 
-    mg::Game g(argv[1], saveDir, nullptr);
+    std::string root = argv[1];
+    if (compiled) {
+        // Build a Steam-style StreamingAssets: CompiledScripts/*.mg only, no Update/ text.
+        std::string tmp = "/tmp/mg_headless_compiled";
+        (void)!std::system(("rm -rf " + tmp + " && mkdir -p " + tmp + "/CompiledScripts").c_str());
+        (void)!std::system(("cp " + root + "/tips.json " + tmp + "/ 2>/dev/null").c_str());
+        int n = 0;
+        if (DIR* d = opendir((root + "/Update").c_str())) {
+            while (dirent* e = readdir(d)) {
+                std::string f = e->d_name;
+                if (f.size() < 5 || f.substr(f.size() - 4) != ".txt") continue;
+                std::ifstream in(root + "/Update/" + f);
+                std::stringstream ss;
+                ss << in.rdbuf();
+                std::string name = mg::lower(f.substr(0, f.size() - 4));
+                std::ofstream(tmp + "/CompiledScripts/" + name + ".mg", std::ios::binary)
+                    << mgtest::encode(mg::compileScript(name, ss.str()));
+                n++;
+            }
+            closedir(d);
+        }
+        std::printf("compiled %d scripts to %s/CompiledScripts\n", n, tmp.c_str());
+        root = tmp;
+    }
+    mg::Game g(root, saveDir, nullptr);
     g.trackAssets = true;
     long lines = 0;
     // Save round-trip: at the first new page after line 3000, save; record the next lines;

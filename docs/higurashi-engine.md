@@ -11,6 +11,7 @@ Everything the engine needs is in `HigurashiEp0X_Data/StreamingAssets/` plus `ti
 | Path | Contents |
 |---|---|
 | `Update/*.txt` | Scripts (UTF-8, C-like). `init.txt` (07th-Mod) or `flow.txt` is the entry point. |
+| `CompiledScripts/*.mg`, `CompiledUpdateScripts/*.mg` | The same scripts compiled ("MGSC" v1). The Steam release ships these; `Scripts/` and `Update/` text files override them by name. Read by `engines/mg/src/mgfile.cpp`. |
 | `CG/`, `CGAlt/`, `OGSprites/`, `OGBackgrounds/` | PNG images; the artset (`ModAddArtset`, flag `GArtStyle`) picks the folder order. |
 | `BGM/`, `SE/`, `voice/` (+ Mod variants) | OGG audio. |
 | `../tips.json` | Tips: `{"0":[{Id, Script, UnlockChapter, Title, TitleJp}]}`. |

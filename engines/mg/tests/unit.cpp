@@ -8,6 +8,10 @@
 #include <vector>
 
 #include "game.h"
+#include "mgwrite.h"
+
+#include <dirent.h>
+#include <sstream>
 #include "text.h"
 
 static int failures = 0, checks = 0;
@@ -168,11 +172,69 @@ static void testSceneMath() {
     CHECK(!s.layers[40].active);
 }
 
-int main() {
+static bool sameExpr(const mg::Expr& a, const mg::Expr& b) {
+    if (a.kind != b.kind || a.ival != b.ival || a.name != b.name || a.args.size() != b.args.size()) return false;
+    if (a.kind == mg::Expr::Math && a.op != b.op) return false;
+    for (size_t i = 0; i < a.args.size(); i++) if (!sameExpr(a.args[i], b.args[i])) return false;
+    return true;
+}
+
+// Every script: text -> compiled -> .mg bytes -> decoded must give the same program.
+// Calls with fewer arguments than the command takes are padded with NULL in .mg, as the
+// original compiler requires the full list; compare those by padding the text version too.
+static int mgRoundTrip(const std::string& dir) {
+    int files = 0, bad = 0;
+    DIR* d = opendir(dir.c_str());
+    if (!d) { std::printf("cannot open %s\n", dir.c_str()); return 1; }
+    std::function<void(mg::Expr&)> pad = [&](mg::Expr& e) {
+        for (auto& a : e.args) pad(a);
+        if (e.kind == mg::Expr::Call) {
+            int argc = mg::mgOpcodes()[mgtest::opcode(e.name)].second;
+            while ((int)e.args.size() < argc) e.args.push_back(mg::Expr());
+        }
+    };
+    while (dirent* e = readdir(d)) {
+        std::string f = e->d_name;
+        if (f.size() < 5 || f.substr(f.size() - 4) != ".txt") continue;
+        std::ifstream in(dir + "/" + f);
+        std::stringstream ss;
+        ss << in.rdbuf();
+        mg::ScriptFile a = mg::compileScript(f, ss.str());
+        mg::ScriptFile b = mg::loadMg(f, mgtest::encode(a));
+        for (auto& in2 : a.code) { pad(in2.expr); pad(in2.target); }
+        bool same = a.code.size() == b.code.size() && a.blocks == b.blocks;
+        for (size_t i = 0; same && i < a.code.size(); i++) {
+            const mg::Instr &x = a.code[i], &y = b.code[i];
+            same = x.kind == y.kind && x.jump == y.jump && x.type == y.type && x.name == y.name &&
+                   x.size == y.size && sameExpr(x.expr, y.expr) && sameExpr(x.target, y.target);
+            if (!same) std::printf("%s: instruction %zu differs\n", f.c_str(), i);
+        }
+        files++;
+        if (!same) bad++;
+    }
+    closedir(d);
+    std::printf("mg round trip: %d files, %d different\n", files, bad);
+    return files > 0 && bad == 0 ? 0 : 1;
+}
+
+static void testMgReaderErrors() {
+    bool threw = false;
+    try { mg::loadMg("x", "MGSC\x02\0\0\0"); } catch (const mg::ParseError&) { threw = true; }
+    CHECK(threw);
+    // A tiny program: main() { Wait(5); }
+    mg::ScriptFile f = mg::compileScript("t", "void main() { Wait(5); }");
+    mg::ScriptFile g = mg::loadMg("t", mgtest::encode(f));
+    CHECK_EQ(g.code.size(), (size_t)2);
+    CHECK(g.code[0].kind == mg::Instr::Call && g.code[0].expr.name == "Wait" && g.code[0].expr.args[0].ival == 5);
+    CHECK_EQ(g.blocks["main"], 0);
+}
+
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--mg-roundtrip") return mgRoundTrip(argv[2]);
     std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"parse", testParse}, {"if==1", testIfOnlyOneIsTrue}, {"calls", testCallsAndSections},
         {"flags", testFlagsAndVariables}, {"text", testTextModes}, {"adv", testAdvNameFormatAndTags},
-        {"scene", testSceneMath},
+        {"scene", testSceneMath}, {"mg", testMgReaderErrors},
     };
     for (auto& [name, fn] : tests) fn();
     std::printf("%d checks, %d failures\n", checks, failures);

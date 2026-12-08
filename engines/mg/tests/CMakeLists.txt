@@ -12,7 +12,7 @@ endif()
 set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 add_library(mgcore STATIC
   ${SRC}/script.cpp ${SRC}/memory.cpp ${SRC}/util.cpp ${SRC}/scene.cpp ${SRC}/text.cpp
-  ${SRC}/assets.cpp ${SRC}/json.cpp ${SRC}/game.cpp ${SRC}/commands.cpp ${SRC}/save.cpp ${SRC}/log_stderr.cpp)
+  ${SRC}/assets.cpp ${SRC}/json.cpp ${SRC}/game.cpp ${SRC}/commands.cpp ${SRC}/save.cpp ${SRC}/mgfile.cpp ${SRC}/log_stderr.cpp)
 target_include_directories(mgcore PUBLIC ${SRC})
 target_compile_options(mgcore PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
 
@@ -27,4 +27,8 @@ set(TESTDATA ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party/testdata/onikakush
 if(EXISTS ${TESTDATA}/Update)
   add_test(NAME headless_onikakushi COMMAND mg_headless ${TESTDATA})
   set_tests_properties(headless_onikakushi PROPERTIES ENVIRONMENT "MG_QUIET=1")
+  # The same chapter from compiled .mg scripts only (the Steam release layout).
+  add_test(NAME headless_onikakushi_compiled COMMAND mg_headless ${TESTDATA} --compiled)
+  set_tests_properties(headless_onikakushi_compiled PROPERTIES ENVIRONMENT "MG_QUIET=1")
+  add_test(NAME mg_roundtrip COMMAND mg_unit --mg-roundtrip ${TESTDATA}/Update)
 endif()

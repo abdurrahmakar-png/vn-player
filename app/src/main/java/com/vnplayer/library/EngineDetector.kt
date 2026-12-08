@@ -24,6 +24,7 @@ object EngineDetector {
             mangaGamerRoot(sub)?.let { return Result.Found(Engine.MANGAGAMER, it) }
             detectIn(sub)?.let { return Result.Found(it, sub) }
         }
+        describeUnityGame(folder)?.let { return Result.NotFound(it) }
         return Result.NotFound(
             "No Higurashi (MangaGamer), Ren'Py, KiriKiri, HUNEX or NScripter game files found in ${folder.name}.\n" +
                 "Pick the folder that contains the game's files (for example the one with " +
@@ -56,14 +57,18 @@ object EngineDetector {
 
     /**
      * The StreamingAssets folder of a MangaGamer Unity release, if [dir] is it, contains it, or is
-     * the game folder holding `<Name>_Data/StreamingAssets`. Recognised by its Update/ folder of
-     * .txt scripts (with init.txt or flow.txt).
+     * the game folder holding `<Name>_Data/StreamingAssets`. Recognised by its entry script
+     * (flow / init) in any of the folders the original engine loads scripts from: compiled
+     * CompiledScripts/ or CompiledUpdateScripts/ (*.mg, Steam release) or Update/ or Scripts/
+     * (*.txt, 07th-Mod patch).
      */
     fun mangaGamerRoot(dir: File): File? {
         fun isStreamingAssets(d: File): Boolean {
-            val update = d.listFiles()?.firstOrNull { it.isDirectory && it.name.equals("Update", true) } ?: return false
-            val scripts = update.list()?.map { it.lowercase() } ?: return false
-            return "flow.txt" in scripts || "init.txt" in scripts
+            val subdirs = d.listFiles()?.filter { it.isDirectory } ?: return false
+            return SCRIPT_FOLDERS.any { (folder, ext) ->
+                val names = subdirs.firstOrNull { it.name.equals(folder, true) }?.list()?.map { it.lowercase() }
+                names != null && ("flow$ext" in names || "init$ext" in names)
+            }
         }
         if (isStreamingAssets(dir)) return dir
         val children = dir.listFiles()?.filter { it.isDirectory } ?: return null
@@ -71,6 +76,26 @@ object EngineDetector {
         for (data in children.filter { it.name.endsWith("_Data", true) }) {
             data.listFiles()?.firstOrNull { it.isDirectory && it.name.equals("StreamingAssets", true) }
                 ?.takeIf { isStreamingAssets(it) }?.let { return it }
+        }
+        return null
+    }
+
+    private val SCRIPT_FOLDERS = listOf(
+        "CompiledScripts" to ".mg", "CompiledUpdateScripts" to ".mg", "Update" to ".txt", "Scripts" to ".txt",
+    )
+
+    /** A Unity game folder (Game.exe + Game_Data) whose scripts we could not find: say what is there. */
+    private fun describeUnityGame(folder: File): String? {
+        val candidates = listOf(folder) + (folder.listFiles()?.filter { it.isDirectory } ?: emptyList())
+        for (dir in candidates) {
+            val data = dir.listFiles()?.firstOrNull { it.isDirectory && it.name.endsWith("_Data", true) } ?: continue
+            if (dir.list()?.none { it.endsWith(".exe", true) } != false) continue
+            val sa = data.listFiles()?.firstOrNull { it.isDirectory && it.name.equals("StreamingAssets", true) }
+                ?: return "Found ${data.name} but it has no StreamingAssets folder. Copy the whole ${data.name} " +
+                    "folder from the PC, including StreamingAssets."
+            val inside = sa.list()?.sorted()?.take(15)?.joinToString(", ") ?: "(unreadable)"
+            return "Found ${data.name}/StreamingAssets, but no Higurashi scripts (flow / init in CompiledScripts, " +
+                "CompiledUpdateScripts, Update or Scripts). It contains: $inside"
         }
         return null
     }

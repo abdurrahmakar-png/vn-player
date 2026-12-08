@@ -6,6 +6,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "mgfile.h"
 #include "util.h"
 
 namespace mg {
@@ -52,28 +53,36 @@ Game::Game(const std::string& streamingAssets, const std::string& saveDirectory,
 }
 
 bool Game::start(std::string& error) {
-    std::string dir = "Update";
-    std::vector<std::string> files = assets.listFiles(dir);
-    if (files.empty()) { dir = "Scripts"; files = assets.listFiles(dir); }
-    int loaded = 0;
-    for (auto& f : files) {
-        if (f.size() < 4 || lower(f.substr(f.size() - 4)) != ".txt") continue;
-        std::string src;
-        if (!readFile(assets.find(dir + "/" + f), src)) continue;
-        std::string name = lower(f.substr(0, f.size() - 4));
-        try {
-            scripts_[name] = compileScript(name, src);
-            loaded++;
-        } catch (const ParseError& e) {
-            errors.push_back(fmt("%s.txt line %d: %s", e.file.c_str(), e.line, e.message.c_str()));
-            MG_ERROR("Script error in %s.txt line %d: %s", e.file.c_str(), e.line, e.message.c_str());
+    // Same sources and order as the original engine: compiled scripts first, then text scripts,
+    // a later source replacing an earlier one of the same name (07th-Mod ships Update/*.txt,
+    // the Steam release CompiledScripts/*.mg).
+    const std::pair<const char*, const char*> sources[] = {
+        {"CompiledScripts", ".mg"}, {"CompiledUpdateScripts", ".mg"}, {"Scripts", ".txt"}, {"Update", ".txt"}};
+    std::string summary;
+    for (auto& [dir, ext] : sources) {
+        int loaded = 0;
+        std::string extLen = ext;
+        for (auto& f : assets.listFiles(dir)) {
+            if (f.size() <= extLen.size() || lower(f.substr(f.size() - extLen.size())) != ext) continue;
+            std::string src;
+            if (!readFile(assets.find(std::string(dir) + "/" + f), src)) continue;
+            std::string name = lower(f.substr(0, f.size() - extLen.size()));
+            try {
+                scripts_[name] = extLen == ".mg" ? loadMg(name, src) : compileScript(name, src);
+                loaded++;
+            } catch (const ParseError& e) {
+                errors.push_back(fmt("%s/%s: line %d: %s", dir, f.c_str(), e.line, e.message.c_str()));
+                MG_ERROR("Script error in %s/%s line %d: %s", dir, f.c_str(), e.line, e.message.c_str());
+            }
         }
+        if (loaded) summary += fmt(" %s: %d", dir, loaded);
     }
-    if (loaded == 0) {
-        error = "No scripts found. Expected .txt files in " + assets.root() + "/Update";
+    if (scripts_.empty()) {
+        error = "No scripts found in " + assets.root() +
+                ". Expected CompiledScripts/*.mg (Steam release) or Update/*.txt (07th-Mod).";
         return false;
     }
-    MG_INFO("Loaded %d scripts from %s/%s", loaded, assets.root().c_str(), dir.c_str());
+    MG_INFO("Loaded %zu scripts from %s (%s )", scripts_.size(), assets.root().c_str(), summary.c_str());
 
     std::string dataDir = parentDir(assets.root());
     if (!assets.find("tips.json").empty()) loadTips(assets.find("tips.json"));

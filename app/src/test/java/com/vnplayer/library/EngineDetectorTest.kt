@@ -46,6 +46,26 @@ class EngineDetectorTest {
         assertEquals(dir, r.gameDir)
     }
 
+    @Test fun steamReleaseWithCompiledScriptsOnly() {
+        val dir = game("HigurashiEp01.exe", "HigurashiEp01_Data/StreamingAssets/CompiledScripts/flow.mg",
+            "HigurashiEp01_Data/StreamingAssets/CompiledScripts/onik_000.mg",
+            "HigurashiEp01_Data/StreamingAssets/Update/readme.txt", "HigurashiEp01_Data/StreamingAssets/CG/black.png")
+        val r = EngineDetector.detect(dir) as EngineDetector.Result.Found
+        assertEquals(Engine.MANGAGAMER, r.engine)
+        assertEquals("StreamingAssets", r.gameDir.name)
+    }
+
+    @Test fun steamReleaseWithCompiledUpdateScripts() {
+        val dir = game("HigurashiEp01_Data/StreamingAssets/CompiledUpdateScripts/FLOW.MG")
+        assertEquals(Engine.MANGAGAMER, engineOf(dir))
+    }
+
+    @Test fun unityGameWithoutScriptsExplainsWhatItFound() {
+        val dir = game("HigurashiEp01.exe", "HigurashiEp01_Data/StreamingAssets/BGM/a.ogg")
+        val r = EngineDetector.detect(dir) as EngineDetector.Result.NotFound
+        assertTrue(r.reason, r.reason.contains("StreamingAssets") && r.reason.contains("BGM"))
+    }
+
     @Test fun updateFolderWithoutFlowIsNotHigurashi() =
         assertTrue(EngineDetector.detect(game("Update/readme.txt")) is EngineDetector.Result.NotFound)
 
