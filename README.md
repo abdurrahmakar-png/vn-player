@@ -17,6 +17,9 @@ Each engine runs in its own Android process (`:ons`, `:renpy`, `:krkr`, `:hunex`
     ./gradlew assembleDebug
 APK: `app/build/outputs/apk/debug/app-debug.apk` (arm64 phones).
 
+ONScripter-Jh fixes live in `engines/onscripter/patches/`; `fetch-deps.sh` applies them (re-run it after
+pulling). Archive test: `sh engines/onscripter/tests/run.sh`.
+
 Needs JDK 21 (path set in `gradle.properties`), Android SDK with compile SDK 37.2, NDK 28.2.13676358 and CMake 3.31.6.
 
 ## Using it on the phone
@@ -32,7 +35,7 @@ history, hold three fingers = skip.
 Higurashi (Steam/MangaGamer release): copy the game's `HigurashiEp01_Data` folder (at least its
 `StreamingAssets` folder and `tips.json`) to the phone and add that folder. Works with and without
 the 07th-Mod patch. In game: tap = next line, hold = skip, Back or ☰ = menu (history, auto, skip,
-ADV/NVL text, language). See `docs/higurashi-engine.md`.
+ADV/NVL text, language). The picture is stretched to fill the screen. See `docs/higurashi-engine.md`.
 
 Saves are stored in `Android/data/com.vnplayer/files/saves/<game>/` (deleted if the app is uninstalled).
 

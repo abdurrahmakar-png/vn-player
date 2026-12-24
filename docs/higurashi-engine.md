@@ -44,6 +44,7 @@ back through the local flags `LOCALWORK_NO_RESULT` and `TipsMode` (see `Game::ui
 ## Graphics model
 Virtual screen 480 units tall (width from `SetScreenAspect`, 16:9 with 07th-Mod), origin in the centre,
 y down. 64 layers sorted by priority; priority ≥ 32 survives `DrawScene`. Images are scaled to 480 tall.
+The finished picture is stretched to fill the window; text and menus are laid out for the window's own aspect.
 `z` scales by `1 - z/400`. Sprite names ending in `_0/_1/_2` are lip-sync mouth frames.
 
 ## Tests

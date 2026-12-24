@@ -1,0 +1,180 @@
+diff --git a/NsaReader.cpp b/NsaReader.cpp
+index 0b42203..9582c99 100644
+--- a/NsaReader.cpp
++++ b/NsaReader.cpp
+@@ -55,9 +55,19 @@ int NsaReader::open( const char *nsa_path )
+     bool archive_found = false;
+     char archive_name[256], archive_name2[256];
+ 
+-    if ( !SarReader::open( "arc.sar" ) ) return 0;
+-    
+-    sar_flag = false;
++    // Some games ship arc.sar together with arc.nsa, arc1.nsa, ... and need files from both.
++    bool sar_found = ( SarReader::open( "arc.sar" ) == 0 );
++    if (sar_found)
++        utils::printInfo( "archive arc.sar: %u files\n", last_archive_info->num_of_files );
++
++    if (sar_found && !(archive_type & ARCHIVE_TYPE_NSA)){
++        // Opened at start-up, before the script could give an "nsa" command (it may have none).
++        int offset = detectNsaOffset( nsa_path );
++        if (offset >= 0){
++            archive_type |= ARCHIVE_TYPE_NSA;
++            nsa_offset = offset;
++        }
++    }
+ 
+     if (archive_type & ARCHIVE_TYPE_NS2){
+         for ( i=0 ; i<MAX_NS2_ARCHIVE ; i++ ){
+@@ -69,6 +79,7 @@ int NsaReader::open( const char *nsa_path )
+             memcpy(archive_info_ns2[i].file_name, archive_name, strlen(archive_name)+1);
+             readArchive( &archive_info_ns2[i], ARCHIVE_TYPE_NS2, nsa_offset );
+             num_of_ns2_archives = i+1;
++            utils::printInfo( "archive %s: %u files\n", archive_name, archive_info_ns2[i].num_of_files );
+         }
+     }
+ 
+@@ -93,14 +104,53 @@ int NsaReader::open( const char *nsa_path )
+             memcpy(ai->file_name, archive_name, strlen(archive_name)+1);
+             readArchive( ai, ARCHIVE_TYPE_NSA, nsa_offset );
+             num_of_nsa_archives = i+1;
++            utils::printInfo( "archive %s: %u files\n", archive_name, ai->num_of_files );
+         }
+     }
+ 
+-    if (!archive_found) return -1;
++    sar_flag = !archive_found;
++    if (!archive_found && !sar_found) return -1;
+ 
+     return 0;
+ }
+ 
++// Returns the number of padding bytes before the header of arc.nsa (0, or 1/2 for ns2/ns3 games),
++// or -1 if the file is missing or its file table is not consistent.
++int NsaReader::detectNsaOffset( const char *nsa_path )
++{
++    char archive_name[256];
++    sprintf( archive_name, "%s%s.%s", nsa_path?nsa_path:"", NSA_ARCHIVE_NAME, nsa_archive_ext );
++    FILE *fp = fopen( archive_name, "rb" );
++    if (fp == NULL) return -1;
++
++    fseek( fp, 0, SEEK_END );
++    const unsigned long file_size = ftell( fp );
++    int found = -1;
++
++    for ( int offset=0 ; offset<=2 && found<0 ; offset++ ){
++        if (file_size < (unsigned long)offset + 6) break;
++        fseek( fp, offset, SEEK_SET );
++        unsigned int num = readShort( fp );
++        unsigned long base = readLong( fp ) + offset;
++        if (num == 0 || base > file_size) continue;
++
++        bool valid = true;
++        for ( unsigned int i=0 ; i<num && valid ; i++ ){
++            int ch, len = 0;
++            while ( (ch = fgetc( fp )) != EOF && key_table[ch] != 0 && len < MAX_FILE_NAME_LENGTH ) len++;
++            if (ch == EOF || len == 0 || len >= MAX_FILE_NAME_LENGTH) { valid = false; break; }
++            readChar( fp ); // compression type
++            unsigned long start  = readLong( fp );
++            unsigned long length = readLong( fp );
++            readLong( fp );  // original length
++            if ((unsigned long)ftell( fp ) > base || base + start + length > file_size) valid = false;
++        }
++        if (valid) found = offset;
++    }
++    fclose( fp );
++    return found;
++}
++
+ int NsaReader::openForConvert( char *nsa_name, int archive_type, unsigned int nsa_offset )
+ {
+     sar_flag = false;
+@@ -137,7 +187,7 @@ int NsaReader::getNumFiles(){
+     for ( i=0 ; i<num_of_nsa_archives ; i++ ) total += archive_info2[i].num_of_files;
+     for ( i=0 ; i<num_of_ns2_archives ; i++ ) total += archive_info_ns2[i].num_of_files;
+     
+-    return total;
++    return total + SarReader::getNumFiles();
+ }
+ 
+ size_t NsaReader::getFileLengthSub( ArchiveInfo *ai, const char *file_name )
+@@ -178,6 +228,10 @@ size_t NsaReader::getFileLength( const char *file_name )
+         if ( (ret = getFileLengthSub( &archive_info2[i], file_name )) ) return ret;
+     }
+ 
++    for ( ArchiveInfo *info=archive_info.next ; info ; info=info->next ){
++        if ( (ret = getFileLengthSub( info, file_name )) ) return ret;
++    }
++
+     return 0;
+ }
+ 
+@@ -208,6 +262,13 @@ size_t NsaReader::getFile( const char *file_name, unsigned char *buffer, int *lo
+         }
+     }
+ 
++    for ( ArchiveInfo *info=archive_info.next ; info ; info=info->next ){
++        if ( (ret = getFileSub( info, file_name, buffer )) ){
++            if ( location ) *location = ARCHIVE_TYPE_SAR;
++            return ret;
++        }
++    }
++
+     return 0;
+ }
+ 
+@@ -227,6 +288,8 @@ NsaReader::FileInfo NsaReader::getFileByIndex( unsigned int index )
+         if ( index < archive_info2[i].num_of_files ) return archive_info2[i].fi_list[index];
+         index -= archive_info2[i].num_of_files;
+     }
++    if ( index < (unsigned int)SarReader::getNumFiles() ) return SarReader::getFileByIndex( index );
++
+     utils::printError("NsaReader::getFileByIndex  Index %d is out of range\n", index );
+ 
+     return archive_info.fi_list[0];
+diff --git a/NsaReader.h b/NsaReader.h
+index 9ef845a..edbfbb2 100644
+--- a/NsaReader.h
++++ b/NsaReader.h
+@@ -58,6 +58,7 @@ private:
+     ArchiveInfo archive_info_ns2[MAX_NS2_ARCHIVE];
+ 
+     size_t getFileLengthSub( ArchiveInfo *ai, const char *file_name );
++    int detectNsaOffset( const char *nsa_path );
+ };
+ 
+ #endif // __NSA_READER_H__
+diff --git a/ONScripter_event.cpp b/ONScripter_event.cpp
+index f89e348..8641fcf 100644
+--- a/ONScripter_event.cpp
++++ b/ONScripter_event.cpp
+@@ -271,7 +271,7 @@ void ONScripter::flushEventSub( SDL_Event &event )
+         } else {
+             char *ext = NULL;
+             if (fadeout_music_file_name) ext = strrchr(fadeout_music_file_name, '.');
+-            if (ext && (strcmp(ext+1, "OGG") && strcmp(ext+1, "ogg"))){
++            if (!ext || (strcmp(ext+1, "OGG") && strcmp(ext+1, "ogg"))){
+                 // set break event to return to script processing when playing music other than ogg
+                 SDL_Event event;
+                 event.type = ONS_BREAK_EVENT;
+@@ -302,7 +302,7 @@ void ONScripter::flushEventSub( SDL_Event &event )
+ 
+             char *ext = NULL;
+             if (music_file_name) ext = strrchr(music_file_name, '.');
+-            if (ext && (strcmp(ext+1, "OGG") && strcmp(ext+1, "ogg"))){
++            if (!ext || (strcmp(ext+1, "OGG") && strcmp(ext+1, "ogg"))){
+                 // set break event to return to script processing when playing music other than ogg
+                 SDL_Event event;
+                 event.type = ONS_BREAK_EVENT;
+@@ -1435,10 +1435,10 @@ void ONScripter::runEventLoop()
+               }
+               break;
+           case SDL_APP_WILLENTERBACKGROUND:
+-              gles_renderer->pause();
++              if (gles_renderer) gles_renderer->pause();
+               break;
+           case SDL_APP_DIDENTERFOREGROUND:
+-              gles_renderer->resume();
++              if (gles_renderer) gles_renderer->resume();
+               repaintCommand();
+               break;
+           case SDL_QUIT:

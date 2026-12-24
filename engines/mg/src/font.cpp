@@ -1,5 +1,6 @@
 #include "font.h"
 
+#include <cmath>
 #include <cstdlib>
 
 #include "util.h"
@@ -100,18 +101,21 @@ static bool noLineStart(uint32_t cp) {
     }
 }
 
-TextLayout Font::layout(const std::string& text, float maxWidth, int baseSize, int lineSpacing, uint32_t rgba) {
+TextLayout Font::layout(const std::string& text, float maxWidth, int baseSize, int lineSpacing, uint32_t rgba,
+                        float linePitch) {
     TextLayout out;
     std::vector<uint32_t> colors{rgba};
     std::vector<int> sizes{baseSize};
+    auto pitch = [&](int size) { return linePitch > 0 ? (int)std::lround(size * linePitch) : lineHeight(size); };
+    int lineH = pitch(baseSize);
     float x = 0, y = 0;
-    int lineH = lineHeight(baseSize);
     out.lineHeight = lineH;
     size_t lineStart = 0;        // index into out.glyphs of the current line's first glyph
     int lastBreak = -1;          // glyph index after the last space on this line (Latin wrapping)
     auto newline = [&]() {
         y += lineH + lineSpacing;
         x = 0;
+        lineH = pitch(sizes.back()); // a larger name line must not stretch the lines after it
         lineStart = out.glyphs.size();
         lastBreak = -1;
     };
@@ -150,11 +154,11 @@ TextLayout Font::layout(const std::string& text, float maxWidth, int baseSize, i
         if (cp == '\r') continue;
         if (cp == '\n') { newline(); continue; }
         int size = sizes.back();
-        lineH = std::max(lineH, lineHeight(size));
+        lineH = std::max(lineH, pitch(size));
         const Glyph& g = glyph(cp, size);
         if (x + g.advance > maxWidth && x > 0) {
             if (cp == ' ') { newline(); continue; }
-            if (!isCjk(cp) && lastBreak > (int)lineStart) {
+            if (!isCjk(cp) && lastBreak > (int)lineStart && lastBreak < (int)out.glyphs.size()) {
                 // Move the last word to the next line.
                 float shift = out.glyphs[lastBreak].x;
                 y += lineH + lineSpacing;
@@ -163,6 +167,7 @@ TextLayout Font::layout(const std::string& text, float maxWidth, int baseSize, i
                     out.glyphs[k].y = y;
                 }
                 x -= shift;
+                lineH = pitch(size);
                 lineStart = lastBreak;
                 lastBreak = -1;
             } else if (!noLineStart(cp)) {

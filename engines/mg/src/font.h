@@ -36,7 +36,10 @@ public:
     bool open(GL* gl, const std::string& path, std::string& err);
     void close();
     // Lays out rich text (<color=#rrggbb>, <size=+n>/<size=n>, \n) in a box `maxWidth` wide.
-    TextLayout layout(const std::string& text, float maxWidth, int size, int lineSpacing, uint32_t rgba);
+    // linePitch > 0 sets the line height to linePitch * font size instead of the font's own line
+    // skip, which is very tall (about 1.45) in CJK fonts.
+    TextLayout layout(const std::string& text, float maxWidth, int size, int lineSpacing, uint32_t rgba,
+                      float linePitch = 0);
     const Glyph& glyph(uint32_t cp, int size);
     int lineHeight(int size);
     bool ok() const { return !path_.empty(); }

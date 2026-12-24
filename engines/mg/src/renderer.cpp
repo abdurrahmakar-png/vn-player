@@ -173,15 +173,18 @@ void Renderer::shutdown() {
 void Renderer::resize(int w, int h, float aspectW) {
     winW_ = std::max(1, w);
     winH_ = std::max(1, h);
-    // Largest rectangle with the game's aspect ratio, centred (letterbox / pillarbox).
+    // The scene is rendered at the game's aspect ratio (largest size that fits the window) and
+    // stretched over the whole window by the composite pass, so there are no black bars.
     float gw = (float)winW_, gh = gw / aspectW;
     if (gh > winH_) { gh = (float)winH_; gw = gh * aspectW; }
-    gameW_ = std::floor(gw);
-    gameH_ = std::floor(gh);
-    gameX_ = std::floor((winW_ - gameW_) / 2);
-    gameY_ = std::floor((winH_ - gameH_) / 2);
-    uiW_ = 720.0f * aspectW;
+    sceneW_ = std::max(1, (int)gw);
+    sceneH_ = std::max(1, (int)gh);
+    gameX_ = gameY_ = 0;
+    gameW_ = (float)winW_;
+    gameH_ = (float)winH_;
     uiScale_ = gameH_ / 720.0f;
+    uiW_ = gameW_ / uiScale_;
+    baseUiW_ = 720.0f * aspectW;
 }
 
 bool Renderer::windowToUi(float x, float y, float& ux, float& uy) const {
@@ -414,7 +417,7 @@ void Renderer::drawLayer(Game& g, const Layer& l, bool isBg, float shakeX, float
 }
 
 void Renderer::drawScene(Game& g) {
-    int w = (int)gameW_, h = (int)gameH_;
+    int w = sceneW_, h = sceneH_;
     ensureFbo(scene_, w, h);
     ensureFbo(old_, w, h);
     if (g.scene.transition.serial != lastSerial_) {
@@ -470,7 +473,7 @@ void Renderer::drawScene(Game& g) {
     // Name tags on stand-ins for images the game folder doesn't have.
     if (font.ok())
         for (auto& [name, c] : placeholderLabels_) {
-            float ux = c.first / uiScale_, uy = c.second / uiScale_;
+            float ux = c.first / sceneW_ * uiW_, uy = c.second / sceneH_ * 720;
             rect(ux - 210, uy - 22, 420, 44, 0x000000A0);
             label("missing: " + name, ux - 205, uy - 22, 410, 44, 20, 0xFFD080FF);
         }
@@ -493,12 +496,14 @@ void Renderer::border(float x, float y, float w, float h, float t, uint32_t rgba
     rect(x + w - t, y, t, h, rgba);
 }
 
-TextLayout Renderer::layoutText(const std::string& s, float maxW, float sizeUi, uint32_t rgba, float lineSpacingUi) {
+TextLayout Renderer::layoutText(const std::string& s, float maxW, float sizeUi, uint32_t rgba, float lineSpacingUi,
+                                float linePitch) {
     return font.layout(s, maxW * uiScale_, std::max(6, (int)std::lround(sizeUi * uiScale_)),
-                       (int)std::lround(lineSpacingUi * uiScale_), rgba);
+                       (int)std::lround(lineSpacingUi * uiScale_), rgba, linePitch);
 }
 
-void Renderer::drawText(const TextLayout& l, float x, float y, int visible, float alpha, bool shadow) {
+void Renderer::drawText(const TextLayout& l, float x, float y, int visible, float alpha, bool shadow,
+                        float scroll) {
     use(0);
     static const float uv[8] = {0, 0, 1, 0, 1, 1, 0, 1};
     int n = visible < 0 ? (int)l.glyphs.size() : std::min(visible, (int)l.glyphs.size());
@@ -507,9 +512,10 @@ void Renderer::drawText(const TextLayout& l, float x, float y, int visible, floa
     for (int pass = shadow ? 0 : 1; pass < 2; pass++) {
         for (int i = 0; i < n; i++) {
             const PlacedGlyph& pg = l.glyphs[i];
+            if (scroll > 0 && pg.y < l.glyphs[0].y + scroll) continue;
             const Glyph& gl0 = font.glyph(pg.cp, pg.size);
             if (!gl0.tex) continue;
-            float gx = std::round(ox + pg.x), gy = std::round(oy + pg.y);
+            float gx = std::round(ox + pg.x), gy = std::round(oy + pg.y - scroll);
             if (pass == 0) { gx += sh; gy += sh; }
             float pts[8] = {gx, gy, gx + gl0.w, gy, gx + gl0.w, gy + gl0.h, gx, gy + gl0.h};
             float r = (pg.rgba >> 24) / 255.0f, g = ((pg.rgba >> 16) & 255) / 255.0f, b = ((pg.rgba >> 8) & 255) / 255.0f;
@@ -533,8 +539,9 @@ void Renderer::drawMessageWindow(Game& g) {
     if (a <= 0.01f || text.empty()) return;
     const WindowLayout& L = g.windowLayout();
     float k = 720.0f / 768.0f;
-    float w = std::min(L.w * k, uiW_ - 20), h = std::min(L.h * k, 700.0f);
-    float cx = uiW_ / 2 + (L.x + g.guiOffset()) * k, cy = 360 - L.y * k;
+    float widen = uiW_ / baseUiW_; // the layouts are for the game's own aspect; use the whole screen
+    float w = std::min(std::min(L.w * k, baseUiW_ - 20) * widen, uiW_ - 20), h = std::min(L.h * k, 700.0f);
+    float cx = uiW_ / 2 + (L.x + g.guiOffset()) * k * widen, cy = 360 - L.y * k;
     float top = std::clamp(cy - h / 2, 10.0f, 710 - h);
     float left = std::clamp(cx - w / 2, 10.0f, uiW_ - 10 - w);
 
@@ -552,20 +559,36 @@ void Renderer::drawMessageWindow(Game& g) {
 
     float tx = left + L.marginL * k, ty = top + L.marginT * k;
     float tw = w - (L.marginL + L.marginR) * k;
-    std::string key = text + "|" + std::to_string((int)tw) + "|" + std::to_string(L.fontSize) + "|" +
-                      std::to_string((int)uiScale_ * 100);
+    float th = h - (L.marginT + L.marginB) * k; // room for text
+    std::string key = text + "|" + std::to_string((int)tw) + "|" + std::to_string((int)th) + "|" +
+                      std::to_string(L.fontSize) + "|" + std::to_string(L.lineSpacing) + "|" +
+                      std::to_string((int)std::lround(uiScale_ * 1000));
     if (key != windowCacheKey_) {
-        windowLayout_ = layoutText(text, tw, L.fontSize * k, 0xFFFFFFFF, L.lineSpacing * k);
+        // Long pages: first tighten the line spacing, then shrink the font until the text fits.
+        const float pitch = 1.15f;
+        windowLayout_ = layoutText(text, tw, L.fontSize * k, 0xFFFFFFFF, L.lineSpacing * k, pitch);
+        for (float s = 1.0f; windowLayout_.height > th * uiScale_ && s > 0.69f; s -= 0.05f)
+            windowLayout_ = layoutText(text, tw, L.fontSize * k * s, 0xFFFFFFFF, 1, pitch);
         windowCacheKey_ = key;
     }
     int visible = g.text.visibleChars(english, g.now());
-    drawText(windowLayout_, tx, ty, visible, a);
+    // Still too tall: scroll by whole lines so the newest visible line stays in the box.
+    float scroll = 0;
+    if (visible > 0 && windowLayout_.height > th * uiScale_ && !windowLayout_.glyphs.empty()) {
+        const auto& gs = windowLayout_.glyphs;
+        float first = gs.front().y;
+        float need = gs[std::min(visible, (int)gs.size()) - 1].y - first + windowLayout_.lineHeight - th * uiScale_;
+        if (need > 0)
+            for (const PlacedGlyph& pg : gs)
+                if (pg.y - first >= need) { scroll = pg.y - first; break; }
+    }
+    drawText(windowLayout_, tx, ty, visible, a, true, scroll);
     // Blinking "tap to continue" mark after the last character.
     if (g.waitingForClick() && !g.text.typing(g.now()) && fmod(g.now(), 1000) < 600 && !windowLayout_.glyphs.empty()) {
         const PlacedGlyph& last = windowLayout_.glyphs.back();
         const Glyph& lg = font.glyph(last.cp, last.size);
         TextLayout mark = layoutText("\xE2\x96\xBC", 100, L.fontSize * k * 0.6f, 0xFFFFFFFF);
-        drawText(mark, tx + (last.x + lg.advance) / uiScale_ + 4, ty + last.y / uiScale_ + 4, -1, a);
+        drawText(mark, tx + (last.x + lg.advance) / uiScale_ + 4, ty + (last.y - scroll) / uiScale_ + 4, -1, a);
     }
 }
 

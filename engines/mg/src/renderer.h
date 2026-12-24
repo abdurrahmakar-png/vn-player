@@ -3,8 +3,8 @@
 // Frame: the scene (background + layers) is drawn into an offscreen buffer at the game's
 // resolution. When a scene transition starts, the previous buffer becomes the "old" picture.
 // The composite pass blends old -> new (plain or through a mask image), applies the film
-// effect, and letterboxes into the window. Text and menus are drawn on top in "UI units":
-// 720 tall, width to match the game's aspect, origin top-left of the game area.
+// effect, and stretches the picture to fill the window. Text and menus are drawn on top in "UI
+// units": 720 tall, width to match the window's aspect (so they are not stretched), origin top-left.
 #pragma once
 #include <list>
 #include <map>
@@ -42,8 +42,11 @@ public:
     float uiH() const { return 720.0f; }
     void rect(float x, float y, float w, float h, uint32_t rgba);
     void border(float x, float y, float w, float h, float t, uint32_t rgba);
-    TextLayout layoutText(const std::string& s, float maxW, float sizeUi, uint32_t rgba, float lineSpacingUi = 4);
-    void drawText(const TextLayout& l, float x, float y, int visible = -1, float alpha = 1, bool shadow = true);
+    TextLayout layoutText(const std::string& s, float maxW, float sizeUi, uint32_t rgba, float lineSpacingUi = 4,
+                          float linePitch = 0);
+    // Lines above `scroll` (layout pixels) are hidden and the rest move up by it.
+    void drawText(const TextLayout& l, float x, float y, int visible = -1, float alpha = 1, bool shadow = true,
+                  float scroll = 0);
     // Text centred in a box.
     void label(const std::string& s, float x, float y, float w, float h, float sizeUi, uint32_t rgba);
     bool windowToUi(float px, float py, float& ux, float& uy) const;
@@ -74,6 +77,8 @@ private:
     int targetW_ = 1, targetH_ = 1;
     int winW_ = 1, winH_ = 1;
     float gameX_ = 0, gameY_ = 0, gameW_ = 1, gameH_ = 1, uiW_ = 1280, uiScale_ = 1;
+    int sceneW_ = 1, sceneH_ = 1; // offscreen scene size: the game's own aspect, stretched on screen
+    float baseUiW_ = 1280;        // uiW_ the game's window layouts were made for (its own aspect)
     Fbo scene_, old_;
     int lastSerial_ = 0;
     unsigned frame_ = 0;
